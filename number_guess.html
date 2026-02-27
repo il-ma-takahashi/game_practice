@@ -1,0 +1,521 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>数当てゲーム</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: 'Segoe UI', sans-serif;
+      background: linear-gradient(135deg, #0f2027, #203a43, #2c5364);
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #fff;
+    }
+
+    .container {
+      text-align: center;
+      padding: 40px;
+      max-width: 520px;
+      width: 100%;
+    }
+
+    h1 {
+      font-size: 2.2rem;
+      color: #00d4ff;
+      text-shadow: 0 0 20px rgba(0, 212, 255, 0.5);
+      margin-bottom: 6px;
+    }
+
+    .subtitle {
+      color: #aaa;
+      font-size: 0.9rem;
+      margin-bottom: 30px;
+    }
+
+    /* 難易度選択 */
+    .difficulty {
+      display: flex;
+      justify-content: center;
+      gap: 10px;
+      margin-bottom: 25px;
+    }
+
+    .diff-btn {
+      background: rgba(255,255,255,0.08);
+      border: 2px solid rgba(255,255,255,0.15);
+      border-radius: 10px;
+      padding: 8px 18px;
+      color: #ccc;
+      cursor: pointer;
+      font-size: 0.85rem;
+      transition: all 0.2s;
+    }
+
+    .diff-btn:hover,
+    .diff-btn.active {
+      border-color: #00d4ff;
+      color: #00d4ff;
+      background: rgba(0, 212, 255, 0.1);
+    }
+
+    /* ヒントバー */
+    .hint-bar-wrap {
+      background: rgba(255,255,255,0.07);
+      border-radius: 12px;
+      padding: 18px 24px;
+      margin-bottom: 22px;
+    }
+
+    .hint-label {
+      font-size: 0.8rem;
+      color: #aaa;
+      margin-bottom: 10px;
+    }
+
+    .range-bar {
+      position: relative;
+      height: 10px;
+      background: rgba(255,255,255,0.15);
+      border-radius: 10px;
+      overflow: hidden;
+    }
+
+    .range-fill {
+      position: absolute;
+      height: 100%;
+      background: linear-gradient(90deg, #00d4ff, #7b2ff7);
+      border-radius: 10px;
+      transition: all 0.4s ease;
+    }
+
+    .range-labels {
+      display: flex;
+      justify-content: space-between;
+      margin-top: 6px;
+      font-size: 0.85rem;
+      color: #ccc;
+    }
+
+    .range-labels span {
+      color: #00d4ff;
+      font-weight: bold;
+    }
+
+    /* メインカード */
+    .card {
+      background: rgba(255,255,255,0.07);
+      border-radius: 20px;
+      padding: 28px;
+      margin-bottom: 20px;
+      backdrop-filter: blur(10px);
+      border: 1px solid rgba(255,255,255,0.1);
+    }
+
+    .tries-info {
+      font-size: 0.85rem;
+      color: #aaa;
+      margin-bottom: 16px;
+    }
+
+    .tries-info span {
+      color: #ffd700;
+      font-weight: bold;
+      font-size: 1rem;
+    }
+
+    .input-row {
+      display: flex;
+      gap: 10px;
+      justify-content: center;
+      margin-bottom: 18px;
+    }
+
+    input[type="number"] {
+      width: 130px;
+      padding: 12px 16px;
+      font-size: 1.3rem;
+      text-align: center;
+      background: rgba(255,255,255,0.1);
+      border: 2px solid rgba(255,255,255,0.2);
+      border-radius: 12px;
+      color: #fff;
+      outline: none;
+      transition: border-color 0.2s;
+    }
+
+    input[type="number"]:focus {
+      border-color: #00d4ff;
+    }
+
+    input[type="number"]::-webkit-inner-spin-button,
+    input[type="number"]::-webkit-outer-spin-button {
+      opacity: 1;
+    }
+
+    .guess-btn {
+      padding: 12px 24px;
+      font-size: 1rem;
+      background: linear-gradient(135deg, #00d4ff, #7b2ff7);
+      border: none;
+      border-radius: 12px;
+      color: #fff;
+      cursor: pointer;
+      font-weight: bold;
+      transition: all 0.2s;
+    }
+
+    .guess-btn:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 6px 20px rgba(0, 212, 255, 0.4);
+    }
+
+    .guess-btn:disabled {
+      opacity: 0.4;
+      cursor: not-allowed;
+      transform: none;
+    }
+
+    /* 結果メッセージ */
+    .message {
+      font-size: 1.5rem;
+      font-weight: bold;
+      min-height: 2rem;
+      transition: all 0.3s;
+    }
+
+    .message.high  { color: #ff6b6b; }
+    .message.low   { color: #51cf66; }
+    .message.win   { color: #ffd700; text-shadow: 0 0 15px rgba(255,215,0,0.5); }
+    .message.over  { color: #ff6b6b; }
+
+    .message-sub {
+      font-size: 0.9rem;
+      color: #aaa;
+      margin-top: 4px;
+      min-height: 1.2rem;
+    }
+
+    /* 矢印アニメーション */
+    .arrow {
+      font-size: 2rem;
+      display: inline-block;
+      animation: bounce 0.6s ease infinite alternate;
+    }
+
+    @keyframes bounce {
+      from { transform: translateY(0); }
+      to   { transform: translateY(-8px); }
+    }
+
+    /* リセット */
+    .reset-btn {
+      background: rgba(255,255,255,0.08);
+      border: 2px solid rgba(255,255,255,0.2);
+      border-radius: 10px;
+      padding: 10px 30px;
+      color: #fff;
+      cursor: pointer;
+      font-size: 0.95rem;
+      transition: all 0.2s;
+      margin-bottom: 20px;
+    }
+
+    .reset-btn:hover {
+      background: rgba(255,255,255,0.18);
+      transform: translateY(-2px);
+    }
+
+    /* 履歴 */
+    .history {
+      background: rgba(255,255,255,0.05);
+      border-radius: 15px;
+      padding: 14px;
+      max-height: 160px;
+      overflow-y: auto;
+    }
+
+    .history h3 {
+      font-size: 0.8rem;
+      color: #aaa;
+      margin-bottom: 8px;
+    }
+
+    .history-list {
+      list-style: none;
+      font-size: 0.82rem;
+    }
+
+    .history-list li {
+      padding: 3px 0;
+      color: #ccc;
+      border-bottom: 1px solid rgba(255,255,255,0.05);
+      display: flex;
+      justify-content: space-between;
+    }
+
+    .history-list li:last-child { border-bottom: none; }
+
+    .tag {
+      font-size: 0.75rem;
+      padding: 1px 6px;
+      border-radius: 4px;
+      font-weight: bold;
+    }
+
+    .tag.high  { background: rgba(255,107,107,0.3); color: #ff6b6b; }
+    .tag.low   { background: rgba(81,207,102,0.3);  color: #51cf66; }
+    .tag.win   { background: rgba(255,215,0,0.3);   color: #ffd700; }
+
+    /* クリア演出 */
+    .firework {
+      position: fixed;
+      pointer-events: none;
+      top: 0; left: 0;
+      width: 100%; height: 100%;
+      z-index: 999;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>🔢 数当てゲーム</h1>
+    <p class="subtitle">1〜100の数字を当ててください！</p>
+
+    <div class="difficulty">
+      <button class="diff-btn active" onclick="setDifficulty('easy', this)">かんたん (10回)</button>
+      <button class="diff-btn" onclick="setDifficulty('normal', this)">ふつう (7回)</button>
+      <button class="diff-btn" onclick="setDifficulty('hard', this)">むずかしい (5回)</button>
+    </div>
+
+    <div class="hint-bar-wrap">
+      <div class="hint-label">絞り込み範囲</div>
+      <div class="range-bar">
+        <div class="range-fill" id="range-fill" style="left:0%; width:100%"></div>
+      </div>
+      <div class="range-labels">
+        <span id="range-low">1</span>
+        <span id="range-high">100</span>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="tries-info">残り挑戦回数: <span id="tries-left">10</span> 回</div>
+
+      <div class="input-row">
+        <input type="number" id="guess-input" min="1" max="100" placeholder="1〜100" />
+        <button class="guess-btn" id="guess-btn" onclick="submitGuess()">判定！</button>
+      </div>
+
+      <div class="message" id="message">さあ、挑戦しよう！</div>
+      <div class="message-sub" id="message-sub"></div>
+    </div>
+
+    <button class="reset-btn" onclick="resetGame()">🔄 新しいゲーム</button>
+
+    <div class="history">
+      <h3>入力履歴</h3>
+      <ul class="history-list" id="history-list">
+        <li style="color:#555; justify-content:center">まだ入力がありません</li>
+      </ul>
+    </div>
+  </div>
+
+  <canvas class="firework" id="firework"></canvas>
+
+  <script>
+    // --- ゲーム状態 ---
+    const DIFFICULTY = { easy: 10, normal: 7, hard: 5 };
+    let maxTries = 10;
+    let triesLeft = 10;
+    let answer = 0;
+    let rangeLow = 1;
+    let rangeHigh = 100;
+    let guessHistory = [];
+    let gameOver = false;
+
+    function setDifficulty(level, btn) {
+      document.querySelectorAll('.diff-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      maxTries = DIFFICULTY[level];
+      resetGame();
+    }
+
+    function resetGame() {
+      answer = Math.floor(Math.random() * 100) + 1;
+      triesLeft = maxTries;
+      rangeLow = 1;
+      rangeHigh = 100;
+      guessHistory = [];
+      gameOver = false;
+
+      document.getElementById('tries-left').textContent = triesLeft;
+      document.getElementById('guess-input').value = '';
+      document.getElementById('guess-input').disabled = false;
+      document.getElementById('guess-btn').disabled = false;
+      document.getElementById('message').textContent = 'さあ、挑戦しよう！';
+      document.getElementById('message').className = 'message';
+      document.getElementById('message-sub').textContent = '';
+      document.getElementById('history-list').innerHTML =
+        '<li style="color:#555; justify-content:center">まだ入力がありません</li>';
+      updateRangeBar();
+    }
+
+    function submitGuess() {
+      if (gameOver) return;
+
+      const input = document.getElementById('guess-input');
+      const guess = parseInt(input.value);
+
+      if (isNaN(guess) || guess < 1 || guess > 100) {
+        showMessage('⚠️ 1〜100の数字を入力してください', '', '');
+        return;
+      }
+
+      if (guessHistory.some(h => h.value === guess)) {
+        showMessage('⚠️ その数字はすでに入力しています', '', '');
+        return;
+      }
+
+      triesLeft--;
+      document.getElementById('tries-left').textContent = triesLeft;
+
+      let tag, cls, msg, sub;
+
+      if (guess === answer) {
+        tag = 'win';
+        cls = 'win';
+        msg = `🎉 正解！ ${answer} です！`;
+        sub = `${maxTries - triesLeft} 回で当てました！`;
+        endGame(true);
+        launchFireworks();
+      } else if (guess > answer) {
+        rangeLow = rangeLow;
+        rangeHigh = Math.min(rangeHigh, guess - 1);
+        tag = 'high';
+        cls = 'high';
+        msg = `⬆️ もっと小さい数字です`;
+        sub = '';
+        if (triesLeft === 0) { endGame(false); return; }
+      } else {
+        rangeLow = Math.max(rangeLow, guess + 1);
+        rangeHigh = rangeHigh;
+        tag = 'low';
+        cls = 'low';
+        msg = `⬇️ もっと大きい数字です`;
+        sub = '';
+        if (triesLeft === 0) { endGame(false); return; }
+      }
+
+      guessHistory.unshift({ value: guess, tag, cls });
+      showMessage(msg, sub, cls);
+      updateRangeBar();
+      renderHistory();
+      input.value = '';
+      input.focus();
+    }
+
+    function endGame(win) {
+      gameOver = true;
+      document.getElementById('guess-input').disabled = true;
+      document.getElementById('guess-btn').disabled = true;
+
+      if (!win) {
+        const msg = document.getElementById('message');
+        msg.textContent = `💀 ゲームオーバー！ 正解は ${answer} でした`;
+        msg.className = 'message over';
+        document.getElementById('message-sub').textContent = 'もう一度チャレンジ！';
+      }
+    }
+
+    function showMessage(msg, sub, cls) {
+      const el = document.getElementById('message');
+      el.textContent = msg;
+      el.className = 'message' + (cls ? ' ' + cls : '');
+      document.getElementById('message-sub').textContent = sub;
+    }
+
+    function updateRangeBar() {
+      const fill = document.getElementById('range-fill');
+      const left = ((rangeLow - 1) / 100) * 100;
+      const width = ((rangeHigh - rangeLow + 1) / 100) * 100;
+      fill.style.left = left + '%';
+      fill.style.width = width + '%';
+      document.getElementById('range-low').textContent = rangeLow;
+      document.getElementById('range-high').textContent = rangeHigh;
+    }
+
+    function renderHistory() {
+      const list = document.getElementById('history-list');
+      list.innerHTML = guessHistory.map(h => `
+        <li>
+          <span>${h.value}</span>
+          <span class="tag ${h.tag}">${h.tag === 'high' ? '大きすぎ' : h.tag === 'low' ? '小さすぎ' : '正解！'}</span>
+        </li>
+      `).join('');
+    }
+
+    // Enterキーで判定
+    document.getElementById('guess-input').addEventListener('keydown', e => {
+      if (e.key === 'Enter') submitGuess();
+    });
+
+    // --- 花火エフェクト ---
+    function launchFireworks() {
+      const canvas = document.getElementById('firework');
+      const ctx = canvas.getContext('2d');
+      canvas.width = window.innerWidth;
+      canvas.height = window.innerHeight;
+
+      const particles = [];
+      const colors = ['#ffd700', '#00d4ff', '#ff6b6b', '#51cf66', '#7b2ff7', '#fff'];
+
+      for (let i = 0; i < 120; i++) {
+        const angle = (Math.PI * 2 / 120) * i;
+        const speed = 3 + Math.random() * 5;
+        particles.push({
+          x: canvas.width / 2,
+          y: canvas.height / 2,
+          vx: Math.cos(angle) * speed,
+          vy: Math.sin(angle) * speed,
+          alpha: 1,
+          color: colors[Math.floor(Math.random() * colors.length)],
+          size: 3 + Math.random() * 4
+        });
+      }
+
+      function animate() {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        particles.forEach(p => {
+          p.x += p.vx;
+          p.y += p.vy;
+          p.vy += 0.08;
+          p.alpha -= 0.015;
+          ctx.globalAlpha = Math.max(0, p.alpha);
+          ctx.fillStyle = p.color;
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+          ctx.fill();
+        });
+        if (particles.some(p => p.alpha > 0)) {
+          requestAnimationFrame(animate);
+        } else {
+          ctx.clearRect(0, 0, canvas.width, canvas.height);
+        }
+      }
+      animate();
+    }
+
+    // 初期化
+    resetGame();
+  </script>
+</body>
+</html>
